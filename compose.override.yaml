@@ -1,0 +1,145 @@
+# ===========================================================================
+# DOCKER COMPOSE OVERRIDE - DEVELOPMENT CONFIGURATION
+# ===========================================================================
+# This file automatically extends compose.yaml for development
+# It adds development-specific settings like volumes, debugging, and hot reload
+#
+# Usage:
+#   docker compose up          # Automatically uses this override
+#   docker compose -f compose.yaml up    # Use only base config
+
+services:
+  # ===========================================================================
+  # DATABASE - Development Overrides
+  # ===========================================================================
+  db:
+    environment:
+      # Enable detailed logging for development
+      POSTGRES_LOG_STATEMENT: "all"
+      POSTGRES_LOG_MIN_DURATION_STATEMENT: 0
+    volumes:
+      # Add additional development scripts
+      - ./docker/postgres/dev-scripts:/docker-entrypoint-initdb.d/dev
+    ports:
+      # Ensure consistent port mapping
+      - "5432:5432"
+
+  # ===========================================================================
+  # BACKEND - Spring Boot Development Container
+  # ===========================================================================
+  backend:
+    build:
+      context: ./apps/ecom-backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: ecommerce-backend-dev
+    restart: unless-stopped
+    ports:
+      - "8080:8080"   # Application port
+      - "5005:5005"   # Debug port
+    environment:
+      # Database connection
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-codecake}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-codecake}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-codecake}
+      
+      # Development profile
+      SPRING_PROFILES_ACTIVE: local,docker
+      
+      # JPA/Hibernate settings
+      SPRING_JPA_SHOW_SQL: "true"
+      SPRING_JPA_FORMAT_SQL: "true"
+      LOGGING_LEVEL_ORG_HIBERNATE_SQL: DEBUG
+      LOGGING_LEVEL_ORG_HIBERNATE_TYPE_DESCRIPTOR_SQL_BASICBINDER: TRACE
+      
+      # Hot reload settings
+      SPRING_DEVTOOLS_RESTART_ENABLED: "true"
+      SPRING_DEVTOOLS_LIVERELOAD_ENABLED: "true"
+      
+      # Redis connection (if using cache profile)
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+      SPRING_REDIS_PASSWORD: ${REDIS_PASSWORD:-ecommerce}
+      
+      # File storage (MinIO)
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      
+      # Email (MailHog)
+      SPRING_MAIL_HOST: mailhog
+      SPRING_MAIL_PORT: 1025
+    volumes:
+      # Mount source code for hot reload
+      - ./apps/ecom-backend/src:/workspace/src:ro
+      - ./apps/ecom-backend/target:/workspace/target
+      # Maven cache to speed up builds
+      - maven_cache:/root/.m2
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ===========================================================================
+  # FRONTEND - Angular Development Container (Optional)
+  # ===========================================================================
+  frontend:
+    build:
+      context: ./apps/ecom-fronted
+      dockerfile: Dockerfile.dev
+    container_name: ecommerce-frontend-dev
+    restart: unless-stopped
+    ports:
+      - "4200:4200"
+      - "49153:49153"  # Hot reload port
+    environment:
+      - NODE_ENV=development
+      - API_BASE_URL=http://backend:8080/api
+    volumes:
+      # Mount source code for hot reload
+      - ./apps/ecom-fronted/src:/app/src
+      - ./apps/ecom-fronted/angular.json:/app/angular.json
+      - ./apps/ecom-fronted/package.json:/app/package.json
+      - ./apps/ecom-fronted/tsconfig.json:/app/tsconfig.json
+      # Exclude node_modules for performance
+      - /app/node_modules
+    command: ["npm", "start", "--", "--host", "0.0.0.0", "--poll", "2000"]
+    depends_on:
+      - backend
+    networks:
+      - ecommerce-network
+    profiles:
+      - frontend-dev
+
+  # ===========================================================================
+  # NGINX - Reverse Proxy for Development
+  # ===========================================================================
+  nginx:
+    image: nginx:alpine
+    container_name: ecommerce-nginx-dev
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx/dev.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+    networks:
+      - ecommerce-network
+    profiles:
+      - proxy
+
+# ===========================================================================
+# ADDITIONAL VOLUMES FOR DEVELOPMENT
+# ===========================================================================
+volumes:
+  maven_cache:
+    name: ecommerce-maven-cache
+  node_modules:
+    name: ecommerce-node-modules

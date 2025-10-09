@@ -1,15 +1,171 @@
-services:
-  database:
-    image: postgres:16
-    ports:
-      - "5432:5432"
-    environment:
-      POSTGRES_USER: codecake
-      POSTGRES_PASSWORD: codecake
-      POSTGRES_DB: codecake
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+# ===========================================================================
+# ECOMMERCE - DOCKER COMPOSE CONFIGURATION
+# ===========================================================================
+# Complete development environment with database, admin tools, and monitoring
+#
+# Quick start:
+#   docker compose up -d                    # Start all services
+#   docker compose up -d db                 # Start only database
+#   docker compose up -d db pgadmin         # Start database + admin UI
+#   docker compose down                     # Stop all services
+#   docker compose down -v                  # Stop and remove volumes
 
+services:
+  # ===========================================================================
+  # DATABASE - PostgreSQL 16
+  # ===========================================================================
+  db:
+    image: postgres:16-alpine
+    container_name: ecommerce-postgres
+    restart: unless-stopped
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-codecake}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codecake}
+      POSTGRES_DB: ${POSTGRES_DB:-codecake}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-codecake}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ecommerce-network
+
+  # ===========================================================================
+  # DATABASE ADMIN - pgAdmin 4
+  # ===========================================================================
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: ecommerce-pgadmin
+    restart: unless-stopped
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@ecommerce.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - ecommerce-network
+    profiles:
+      - admin
+      - full
+
+  # ===========================================================================
+  # CACHE - Redis (for session storage, caching)
+  # ===========================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: ecommerce-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-ecommerce}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - ecommerce-network
+    profiles:
+      - cache
+      - full
+
+  # ===========================================================================
+  # MONITORING - Redis Insight (Redis GUI)
+  # ===========================================================================
+  redis-insight:
+    image: redislabs/redisinsight:latest
+    container_name: ecommerce-redis-insight
+    restart: unless-stopped
+    ports:
+      - "${REDIS_INSIGHT_PORT:-8001}:8001"
+    volumes:
+      - redis_insight_data:/db
+    depends_on:
+      - redis
+    networks:
+      - ecommerce-network
+    profiles:
+      - admin
+      - full
+
+  # ===========================================================================
+  # FILE STORAGE - MinIO (S3-compatible object storage)
+  # ===========================================================================
+  minio:
+    image: minio/minio:latest
+    container_name: ecommerce-minio
+    restart: unless-stopped
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - ecommerce-network
+    profiles:
+      - storage
+      - full
+
+  # ===========================================================================
+  # EMAIL TESTING - MailHog (SMTP testing server)
+  # ===========================================================================
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: ecommerce-mailhog
+    restart: unless-stopped
+    ports:
+      - "${MAILHOG_WEB_PORT:-8025}:8025"  # Web UI
+      - "${MAILHOG_SMTP_PORT:-1025}:1025" # SMTP server
+    networks:
+      - ecommerce-network
+    profiles:
+      - mail
+      - full
+
+# ===========================================================================
+# NETWORKS
+# ===========================================================================
+networks:
+  ecommerce-network:
+    driver: bridge
+    name: ecommerce-network
+
+# ===========================================================================
+# VOLUMES
+# ===========================================================================
 volumes:
-  pgdata:
+  postgres_data:
+    name: ecommerce-postgres-data
+  pgadmin_data:
+    name: ecommerce-pgadmin-data
+  redis_data:
+    name: ecommerce-redis-data
+  redis_insight_data:
+    name: ecommerce-redis-insight-data
+  minio_data:
+    name: ecommerce-minio-data
 

@@ -1,13 +1,68 @@
-# Editor configuration, see http://editorconfig.org
+# EditorConfig is awesome: https://EditorConfig.org
+# Editor configuration for consistent code style across IDEs
+
+# top-most EditorConfig file
 root = true
 
+# All files - default settings
 [*]
 charset = utf-8
 indent_style = space
 indent_size = 2
+end_of_line = lf
 insert_final_newline = true
 trim_trailing_whitespace = true
+max_line_length = 120
 
+# Java files (Spring Boot backend)
+[*.java]
+indent_size = 4
+max_line_length = 140
+
+# XML files (Maven POM, Liquibase changelogs)
+[*.xml]
+indent_size = 2
+
+# YAML files (application configs)
+[*.{yml,yaml}]
+indent_size = 2
+
+# JSON files (package.json, tsconfig, etc.)
+[*.json]
+indent_size = 2
+
+# TypeScript and JavaScript files (Angular frontend)
+[*.{ts,js,mts,cts}]
+indent_size = 2
+max_line_length = 120
+
+# HTML files (Angular templates)
+[*.html]
+indent_size = 2
+
+# SCSS and CSS files (Tailwind, component styles)
+[*.{scss,css}]
+indent_size = 2
+
+# Markdown files (README, docs)
 [*.md]
+indent_size = 2
 max_line_length = off
 trim_trailing_whitespace = false
+
+# Configuration files
+[*.{config,conf}]
+indent_size = 2
+
+# Shell scripts and batch files
+[*.sh]
+end_of_line = lf
+indent_size = 2
+
+[*.{cmd,bat}]
+end_of_line = crlf
+indent_size = 2
+
+# Docker and Compose files
+[{Dockerfile,*.dockerfile,compose.y*ml}]
+indent_size = 2
