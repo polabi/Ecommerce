@@ -11,6 +11,27 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Representa la entidad raíz del agregado {@code User} dentro del dominio de pedidos.
+ *
+ * <p>Un {@code User} modela a una persona registrada en el sistema, incluyendo su información
+ * personal, dirección, roles (autoridades) y metadatos de auditoría. Esta entidad constituye
+ * el punto central para gestionar la identidad y privilegios de acceso del usuario dentro de la aplicación.</p>
+ *
+ * <p>En el contexto de <b>Domain-Driven Design (DDD)</b>, esta clase actúa como
+ * la raíz del agregado de usuario, garantizando la consistencia de sus invariantes
+ * a través de validaciones en la creación y modificación de sus propiedades.</p>
+ *
+ * <p>Se utiliza el patrón {@link Builder} (proporcionado por {@code org.jilt.Builder})
+ * para facilitar la construcción de instancias complejas de manera inmutable y legible.</p>
+ *
+ * <p>Los distintos atributos del usuario están encapsulados mediante objetos de valor
+ * (Value Objects) como {@link UserEmail}, {@link UserFirstname} y {@link UserAddress},
+ * lo que refuerza la integridad del modelo de dominio.</p>
+ *
+ * @author Mary
+ * @version 1.0
+ */
 @Builder
 public class User {
 
