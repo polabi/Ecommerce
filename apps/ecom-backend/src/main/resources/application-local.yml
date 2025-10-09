@@ -1,0 +1,18 @@
+logging:
+  level:
+    ROOT: INFO
+    org.hibernate.SQL: DEBUG
+    org.springframework.security: INFO
+    fr.codecake.ecom: DEBUG
+    org.apache.hc.client5.http: INFO
+  spring:
+    liquibase:
+      change-log: classpath:/db/changelog/master.xml
+      default-schema: ecommerce_yt
+      contexts: dev
+spring:
+  devtools:
+    restart:
+      enabled: true
+    livereload:
+      enabled: true
