@@ -11,7 +11,6 @@ public record Username(String username) {
   public Username {
     Assert.field("username", username).notBlank().maxLength(100);
   }
-
   public String get() {
     return username();
   }
@@ -19,4 +18,8 @@ public record Username(String username) {
   public static Optional<Username> of(String username) {
     return Optional.ofNullable(username).filter(StringUtils::isNotBlank).map(Username::new);
   }
+
+  //Prueba de registro
+  //Muestra de mensajes de exito
+  //Creacion del formulario de registro
 }
